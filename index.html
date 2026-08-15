@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>📝 极简记事本</title>
+    <style>
+        /* ===== CSS 变量（主题） ===== */
+        :root {
+            --bg: #0d1117;
+            --bg2: #161b22;
+            --bg3: #1c2333;
+            --bg4: #21262d;
+            --text: #f0f6fc;
+            --text2: #b0b8c4;
+            --text3: #6e7681;
+            --border: #444c56;
+            --accent: #2ea043;
+            --accent2: #79c0ff;
+            --danger: #f85149;
+            --shadow: rgba(0,0,0,0.7);
+        }
+        [data-theme="light"] {
+            --bg: #f6f8fa;
+            --bg2: #ffffff;
+            --bg3: #f0f2f5;
+            --bg4: #e1e4e8;
+            --text: #1f2328;
+            --text2: #656d76;
+            --text3: #8b949e;
+            --border: #d0d7de;
+            --accent: #2da44e;
+            --accent2: #0969da;
+            --danger: #cf222e;
+            --shadow: rgba(0,0,0,0.15);
+        }
+
+        /* ===== 全局 ===== */
+        * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            overflow: hidden;
+            transition: background 0.3s, color 0.3s;
+        }
+        ::-webkit-scrollbar { width:4px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+        .app {
+            max-width: 600px;
+            margin: 0 auto;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            background: var(--bg);
+            transition: background 0.3s;
+        }
+
+        /* ===== 顶部导航 ===== */
+        .navbar {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            background: var(--bg2);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            gap: 10px;
+            transition: background 0.3s, border-color 0.3s;
+            z-index: 20;
+        }
+        .navbar .menu-btn {
+            font-size: 24px;
+            background: none;
+            border: none;
+            color: var(--text);
+            cursor: pointer;
+            padding: 4px 6px;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .navbar .title {
+            font-size: 18px;
+            font-weight: 700;
+            flex: 1;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+        .navbar .title .group-badge {
+            font-size: 12px;
+            font-weight: 400;
+            color: var(--text2);
+            margin-left: 6px;
+        }
+        .navbar .right-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .navbar .right-actions button {
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 20px;
+            cursor: pointer;
+            padding: 4px 6px;
+            border-radius: 6px;
+            transition: background 0.2s, color 0.2s;
+            line-height: 1;
+        }
+        .navbar .right-actions button:active {
+            background: var(--bg4);
+            color: var(--text);
+        }
+
+        /* ===== 侧边栏 ===== */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 50;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+        .overlay.open {
+            opacity: 1;
+            visibility: visible;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 290px;
+            max-width: 80vw;
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            z-index: 60;
+            transform: translateX(-100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s, border-color 0.3s;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .sidebar.open { transform: translateX(0); }
+        .sidebar .sidebar-header {
+            padding: 16px 18px 12px;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .sidebar .sidebar-header span { font-weight: 700; font-size: 16px; }
+        .sidebar .sidebar-header .close-btn {
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 22px;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+        .sidebar .group-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 10px 10px;
+        }
+        .sidebar .group-list .group-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s;
+            font-size: 14px;
+            color: var(--text);
+            gap: 10px;
+        }
+        .sidebar .group-list .group-item:active { background: var(--bg4); }
+        .sidebar .group-list .group-item.active {
+            background: var(--bg4);
+            color: var(--accent2);
+            font-weight: 600;
+        }
+        .sidebar .group-list .group-item .gname { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .sidebar .group-list .group-item .gcount {
+            font-size: 12px;
+            color: var(--text3);
+            background: var(--bg);
+            padding: 0 8px;
+            border-radius: 12px;
+            min-width: 20px;
+            text-align: center;
+            font-weight: 400;
+        }
+        .sidebar .group-list .group-item .gdel {
+            color: var(--text3);
+            font-size: 16px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0 4px;
+            opacity: 0;
+            transition: opacity 0.2s, color 0.2s;
+        }
+        .sidebar .group-list .group-item:hover .gdel { opacity: 1; }
+        .sidebar .group-list .group-item .gdel:active { color: var(--danger); }
+        .sidebar .add-group {
+            padding: 8px 16px 16px;
+            flex-shrink: 0;
+            display: flex;
+            gap: 8px;
+            border-top: 1px solid var(--border);
+        }
+        .sidebar .add-group input {
+            flex: 1;
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px;
+            outline: none;
+        }
+        .sidebar .add-group input:focus { border-color: var(--accent2); }
+        .sidebar .add-group button {
+            padding: 6px 14px;
+            border: none;
+            border-radius: 6px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .sidebar .add-group button:active { opacity: 0.8; }
+        .sidebar .sidebar-tools {
+            padding: 10px 16px 16px;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .sidebar .sidebar-tools button {
+            flex: 1;
+            min-width: 60px;
+            padding: 8px 0;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .sidebar .sidebar-tools button:active {
+            background: var(--bg4);
+            border-color: var(--accent2);
+        }
+        .sidebar .sidebar-tools button .icon { font-size: 18px; display: block; }
+
+        /* ===== 主内容 ===== */
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 16px 80px;
+            background: var(--bg);
+            transition: background 0.3s;
+        }
+        .main-content .empty {
+            text-align: center;
+            color: var(--text3);
+            padding: 60px 0;
+            font-size: 14px;
+        }
+
+        /* ===== 便签卡片 ===== */
+        .note-card {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .note-card .note-body {
+            flex: 1;
+            cursor: pointer;
+            min-width: 0;
+        }
+        .note-card .note-body .note-title {
+            font-weight: 700;
+            font-size: 15px;
+            color: var(--text);
+            margin-bottom: 2px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .note-card .note-body .note-title .empty-title {
+            color: var(--text3);
+            font-weight: 400;
+        }
+        .note-card .note-body .note-time {
+            font-size: 11px;
+            color: var(--text3);
+            margin-bottom: 4px;
+        }
+        .note-card .note-body .note-preview {
+            font-size: 13px;
+            color: var(--text2);
+            word-break: break-word;
+            line-height: 1.4;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+        .note-card .note-delete {
+            flex-shrink: 0;
+            background: none;
+            border: none;
+            color: var(--text3);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 4px 6px;
+            border-radius: 4px;
+            transition: color 0.2s, background 0.2s;
+            line-height: 1;
+            margin-top: 2px;
+        }
+        .note-card .note-delete:active {
+            color: var(--danger);
+            background: var(--bg4);
+        }
+
+        /* ===== FAB ===== */
+        .fab {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 32px;
+            font-weight: 300;
+            border: none;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            touch-action: manipulation;
+        }
+        .fab:active {
+            transform: scale(0.92);
+            background: var(--accent2);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+        @media (min-width: 640px) {
+            .fab { right: calc(50% - 300px + 24px); bottom: 32px; }
+        }
+
+        /* ===== 全屏编辑器 ===== */
+        .editor-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: var(--bg);
+            display: none;
+            flex-direction: column;
+            animation: fadeIn 0.2s ease;
+        }
+        .editor-overlay.open { display: flex; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* 编辑器导航栏 */
+        .editor-overlay .editor-nav {
+            display: flex;
+            align-items: center;
+            padding: 10px 16px;
+            background: var(--bg2);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            gap: 10px;
+        }
+        .editor-overlay .editor-nav .close-btn {
+            background: none;
+            border: none;
+            color: var(--text2);
+            font-size: 22px;
+            cursor: pointer;
+            padding: 0 4px;
+            line-height: 1;
+            transition: color 0.2s;
+        }
+        .editor-overlay .editor-nav .close-btn:active { color: var(--text); }
+        .editor-overlay .editor-nav .nav-title {
+            flex: 1;
+            font-weight: 600;
+            font-size: 15px;
+            color: var(--text2);
+            text-align: center;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .editor-overlay .editor-nav .nav-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .editor-overlay .editor-nav .nav-actions button {
+            padding: 5px 14px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, opacity 0.2s;
+        }
+        .editor-overlay .editor-nav .nav-actions .discard-btn {
+            background: transparent;
+            color: var(--text2);
+            border: 1px solid var(--border);
+        }
+        .editor-overlay .editor-nav .nav-actions .discard-btn:active { background: var(--bg4); }
+        .editor-overlay .editor-nav .nav-actions .save-btn {
+            background: var(--accent);
+            color: #fff;
+        }
+        .editor-overlay .editor-nav .nav-actions .save-btn:active { opacity: 0.8; }
+
+        /* 编辑器主体 */
+        .editor-overlay .editor-body {
+            flex: 1;
+            padding: 16px 18px 10px;
+            background: var(--bg);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .editor-overlay .editor-body .title-input {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text);
+            background: transparent;
+            border: none;
+            outline: none;
+            padding: 4px 0;
+            width: 100%;
+            font-family: inherit;
+        }
+        .editor-overlay .editor-body .title-input::placeholder {
+            color: var(--text3);
+            font-weight: 400;
+        }
+        .editor-overlay .editor-body .divider {
+            border: none;
+            border-top: 2px solid var(--border);
+            margin: 4px 0 6px;
+            opacity: 0.6;
+        }
+        .editor-overlay .editor-body .timestamp {
+            font-size: 12px;
+            color: var(--text3);
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 6px;
+        }
+        .editor-overlay .editor-body .content-textarea {
+            flex: 1;
+            min-height: 120px;
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font-size: 15px;
+            line-height: 1.7;
+            resize: none;
+            outline: none;
+            font-family: inherit;
+            padding: 4px 0;
+            width: 100%;
+        }
+        .editor-overlay .editor-body .content-textarea::placeholder {
+            color: var(--text3);
+        }
+
+        /* 编辑器底部工具栏 */
+        .editor-overlay .editor-tools {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 10px 16px;
+            background: var(--bg2);
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+            position: relative;
+        }
+        .editor-overlay .editor-tools .tool-btn {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+            white-space: nowrap;
+        }
+        .editor-overlay .editor-tools .tool-btn:active {
+            background: var(--bg4);
+            border-color: var(--accent2);
+        }
+        .editor-overlay .editor-tools .sep-picker {
+            display: none;
+            position: absolute;
+            bottom: 60px;
+            left: 16px;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: 0 4px 16px var(--shadow);
+            gap: 6px;
+            flex-wrap: wrap;
+            z-index: 10;
+        }
+        .editor-overlay .editor-tools .sep-picker.show { display: flex; }
+        .editor-overlay .editor-tools .sep-picker button {
+            padding: 4px 14px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 14px;
+            cursor: pointer;
+            font-family: monospace;
+        }
+        .editor-overlay .editor-tools .sep-picker button:active { background: var(--bg4); }
+        .editor-overlay .editor-tools .sep-picker .close-picker {
+            background: none;
+            border: none;
+            color: var(--text3);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0 6px;
+        }
+
+        /* ===== Toast ===== */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--accent);
+            color: #fff;
+            padding: 10px 24px;
+            border-radius: 30px;
+            font-size: 14px;
+            box-shadow: 0 6px 20px var(--shadow);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 999;
+            max-width: 90vw;
+            text-align: center;
+        }
+        .toast.show { opacity: 1; }
+        .toast.error { background: var(--danger); }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 480px) {
+            .navbar { padding: 10px 12px; }
+            .navbar .title { font-size: 16px; }
+            .sidebar { width: 260px; }
+            .editor-overlay .editor-tools .tool-btn { font-size: 12px; padding: 4px 10px; }
+            .fab { width: 50px; height: 50px; font-size: 28px; bottom: 20px; right: 20px; }
+            .editor-overlay .editor-nav .nav-title { font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+    <!-- ===== 顶部导航 ===== -->
+    <div class="navbar">
+        <button class="menu-btn" id="menuBtn">☰</button>
+        <div class="title" id="navTitle">📝 极简记事本 <span class="group-badge" id="navBadge">全部</span></div>
+        <div class="right-actions">
+            <button id="themeToggle" title="切换主题">🌙</button>
+        </div>
+    </div>
+
+    <!-- ===== 主内容 ===== -->
+    <div class="main-content" id="mainContent">
+        <!-- 动态渲染 -->
+    </div>
+
+    <!-- ===== FAB ===== -->
+    <button class="fab" id="fabBtn" title="新建便签">＋</button>
+
+    <!-- ===== 侧边栏 ===== -->
+    <div class="overlay" id="overlay"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <span>📂 分组</span>
+            <button class="close-btn" id="closeSidebar">✕</button>
+        </div>
+        <div class="group-list" id="groupList"></div>
+        <div class="add-group">
+            <input type="text" id="newGroupInput" placeholder="新分组名称" />
+            <button id="addGroupBtn">+</button>
+        </div>
+        <div class="sidebar-tools">
+            <button id="themeToggle2"><span class="icon">🌙</span> 夜间</button>
+        </div>
+    </div>
+
+    <!-- ===== 全屏编辑器 ===== -->
+    <div class="editor-overlay" id="editorOverlay">
+        <div class="editor-nav">
+            <button class="close-btn" id="editorClose">✕</button>
+            <span class="nav-title" id="editorNavTitle">编辑便签</span>
+            <div class="nav-actions">
+                <button class="discard-btn" id="editorDiscard">放弃</button>
+                <button class="save-btn" id="editorSave">保存</button>
+            </div>
+        </div>
+        <div class="editor-body">
+            <input type="text" class="title-input" id="editorTitle" placeholder="标题..." />
+            <hr class="divider" />
+            <div class="timestamp" id="editorTimestamp">--</div>
+            <textarea class="content-textarea" id="editorContent" placeholder="正文..."></textarea>
+        </div>
+        <div class="editor-tools">
+            <button class="tool-btn" data-action="checkbox">☑ [ ]</button>
+            <button class="tool-btn" data-action="bullet">• 列表</button>
+            <button class="tool-btn" data-action="sep" id="sepBtn">─ 分隔线</button>
+            <div class="sep-picker" id="sepPicker">
+                <button data-sep="-">────────────</button>
+                <button data-sep="=">════════════</button>
+                <button data-sep="#">############</button>
+                <button class="close-picker" id="closePicker">✕</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Toast ===== -->
+    <div class="toast" id="toast"></div>
+</div>
+
+<script>
+    // ============================================================
+    //  📝 极简记事本 - 完整逻辑（带标题功能）
+    // ============================================================
+
+    // ---- 常量 ----
+    const STORAGE_KEY = 'notepad_data_v2';
+    const DEFAULT_GROUPS = ['全部'];
+    const SEP_LENGTH = 20;
+
+    // ---- 默认数据 ----
+    function getDefaultData() {
+        return {
+            notes: [],
+            groups: [...DEFAULT_GROUPS],
+            currentGroupId: '全部',
+            theme: 'dark'
+        };
+    }
+
+    // ---- 加载/保存 ----
+    let appData = (function loadData() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const data = JSON.parse(raw);
+                if (!data.groups || data.groups.length === 0) data.groups = [...DEFAULT_GROUPS];
+                if (!data.currentGroupId) data.currentGroupId = '全部';
+                data.notes.forEach(n => {
+                    if (!n.groupId) n.groupId = '全部';
+                    if (!n.title) n.title = '';
+                });
+                return data;
+            }
+        } catch (e) { /* ignore */ }
+        return getDefaultData();
+    })();
+
+    function saveData() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    // ---- 便签操作 ----
+    function getNotesByGroup(groupId) {
+        if (groupId === '全部') return appData.notes;
+        return appData.notes.filter(n => n.groupId === groupId);
+    }
+
+    function addNote(title, content, groupId) {
+        const note = {
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            title: title || '',
+            text: content || '',
+            time: Date.now(),
+            groupId: groupId || appData.currentGroupId
+        };
+        appData.notes.push(note);
+        saveData();
+        return note;
+    }
+
+    function updateNote(id, title, content) {
+        const note = appData.notes.find(n => n.id === id);
+        if (note) {
+            note.title = title || '';
+            note.text = content || '';
+            note.time = Date.now();
+            saveData();
+            return true;
+        }
+        return false;
+    }
+
+    function deleteNote(id) {
+        appData.notes = appData.notes.filter(n => n.id !== id);
+        saveData();
+    }
+
+    function addGroup(name) {
+        name = name.trim();
+        if (!name || appData.groups.includes(name)) return false;
+        appData.groups.push(name);
+        saveData();
+        return true;
+    }
+
+    function deleteGroup(name) {
+        if (name === '全部') return false;
+        appData.groups = appData.groups.filter(g => g !== name);
+        appData.notes.forEach(n => { if (n.groupId === name) n.groupId = '全部'; });
+        if (appData.currentGroupId === name) appData.currentGroupId = '全部';
+        saveData();
+        return true;
+    }
+
+    function switchGroup(groupId) {
+        if (appData.groups.includes(groupId)) {
+            appData.currentGroupId = groupId;
+            saveData();
+            return true;
+        }
+        return false;
+    }
+
+    // ---- 主题 ----
+    function setTheme(theme) {
+        appData.theme = theme;
+        saveData();
+        document.documentElement.setAttribute('data-theme', theme);
+        document.getElementById('themeToggle').textContent = theme === 'dark' ? '🌙' : '☀️';
+        const t2 = document.querySelector('#themeToggle2 .icon');
+        if (t2) t2.textContent = theme === 'dark' ? '🌙' : '☀️';
+        const btn2 = document.getElementById('themeToggle2');
+        if (btn2) btn2.innerHTML = `<span class="icon">${theme === 'dark' ? '🌙' : '☀️'}</span> ${theme === 'dark' ? '夜间' : '白天'}`;
+    }
+
+    function toggleTheme() {
+        setTheme(appData.theme === 'dark' ? 'light' : 'dark');
+    }
+
+    // ---- DOM ----
+    const mainContent = document.getElementById('mainContent');
+    const groupList = document.getElementById('groupList');
+    const navBadge = document.getElementById('navBadge');
+    const menuBtn = document.getElementById('menuBtn');
+    const closeSidebar = document.getElementById('closeSidebar');
+    const overlay = document.getElementById('overlay');
+    const sidebar = document.getElementById('sidebar');
+    const newGroupInput = document.getElementById('newGroupInput');
+    const addGroupBtn = document.getElementById('addGroupBtn');
+    const themeToggle = document.getElementById('themeToggle');
+    const themeToggle2 = document.getElementById('themeToggle2');
+    const toast = document.getElementById('toast');
+    const fabBtn = document.getElementById('fabBtn');
+
+    const editorOverlay = document.getElementById('editorOverlay');
+    const editorTitle = document.getElementById('editorTitle');
+    const editorContent = document.getElementById('editorContent');
+    const editorTimestamp = document.getElementById('editorTimestamp');
+    const editorNavTitle = document.getElementById('editorNavTitle');
+    const editorClose = document.getElementById('editorClose');
+    const editorDiscard = document.getElementById('editorDiscard');
+    const editorSave = document.getElementById('editorSave');
+    const sepBtn = document.getElementById('sepBtn');
+    const sepPicker = document.getElementById('sepPicker');
+    const closePicker = document.getElementById('closePicker');
+
+    // ---- 编辑器状态 ----
+    let editingId = null;
+    let isNewNote = false;
+    let originalTitle = '';
+    let originalContent = '';
+    let originalTime = 0;
+
+    // ---- Toast ----
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+        toast.textContent = msg;
+        toast.className = 'toast' + (isError ? ' error' : '');
+        clearTimeout(toastTimer);
+        void toast.offsetWidth;
+        toast.classList.add('show');
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // ---- 渲染主列表 ----
+    function renderMain() {
+        const notes = getNotesByGroup(appData.currentGroupId);
+        const sorted = [...notes].sort((a, b) => b.time - a.time);
+
+        if (sorted.length === 0) {
+            mainContent.innerHTML = `<div class="empty">📭 这里还没有便签，写一条吧</div>`;
+            return;
+        }
+        let html = '';
+        for (const note of sorted) {
+            const time = new Date(note.time).toLocaleString('zh-CN', { hour12: false });
+            const titleDisplay = note.title ? escapeHtml(note.title) : '<span class="empty-title">无标题</span>';
+            const previewText = note.text.replace(/\n/g, ' ').slice(0, 60);
+            html += `
+                <div class="note-card" data-id="${note.id}">
+                    <div class="note-body" data-id="${note.id}">
+                        <div class="note-title">${titleDisplay}</div>
+                        <div class="note-time">${time}</div>
+                        <div class="note-preview">${escapeHtml(previewText || '(空)')}</div>
+                    </div>
+                    <button class="note-delete" data-id="${note.id}" title="删除">✕</button>
+                </div>
+            `;
+        }
+        mainContent.innerHTML = html;
+
+        mainContent.querySelectorAll('.note-body').forEach(el => {
+            el.addEventListener('click', function() {
+                openEditor(this.dataset.id);
+            });
+        });
+
+        mainContent.querySelectorAll('.note-delete').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const id = this.dataset.id;
+                if (confirm('确定要删除这条便签吗？')) {
+                    deleteNote(id);
+                    renderMain();
+                    renderGroups();
+                    showToast('已删除');
+                }
+            });
+        });
+
+        navBadge.textContent = appData.currentGroupId;
+    }
+
+    // ---- 渲染分组 ----
+    function renderGroups() {
+        let html = '';
+        const allCount = appData.notes.length;
+        for (const g of appData.groups) {
+            const count = g === '全部' ? allCount : appData.notes.filter(n => n.groupId === g).length;
+            const active = (g === appData.currentGroupId) ? 'active' : '';
+            const isAll = g === '全部';
+            html += `
+                <div class="group-item ${active}" data-group="${g}">
+                    <span class="gname">${escapeHtml(g)}</span>
+                    <span class="gcount">${count}</span>
+                    ${!isAll ? `<button class="gdel" data-group="${g}">✕</button>` : ''}
+                </div>
+            `;
+        }
+        groupList.innerHTML = html;
+
+        groupList.querySelectorAll('.group-item').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target.closest('.gdel')) return;
+                const g = this.dataset.group;
+                if (switchGroup(g)) {
+                    renderGroups();
+                    renderMain();
+                    closeSidebarPanel();
+                }
+            });
+        });
+        groupList.querySelectorAll('.gdel').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const g = this.dataset.group;
+                if (confirm(`确定删除分组「${g}」吗？该分组下的便签将移至「全部」。`)) {
+                    if (deleteGroup(g)) {
+                        renderGroups();
+                        renderMain();
+                        showToast(`已删除分组「${g}」`);
+                    }
+                }
+            });
+        });
+    }
+
+    // ---- 侧边栏 ----
+    function openSidebarPanel() {
+        sidebar.classList.add('open');
+        overlay.classList.add('open');
+    }
+    function closeSidebarPanel() {
+        sidebar.classList.remove('open');
+        overlay.classList.remove('open');
+    }
+    function toggleSidebar() {
+        sidebar.classList.contains('open') ? closeSidebarPanel() : openSidebarPanel();
+    }
+
+    menuBtn.addEventListener('click', toggleSidebar);
+    closeSidebar.addEventListener('click', closeSidebarPanel);
+    overlay.addEventListener('click', closeSidebarPanel);
+
+    // ---- 新建分组 ----
+    addGroupBtn.addEventListener('click', function() {
+        const name = newGroupInput.value.trim();
+        if (!name) { showToast('请输入分组名称', true); return; }
+        if (addGroup(name)) {
+            newGroupInput.value = '';
+            renderGroups();
+            if (switchGroup(name)) {
+                renderMain();
+                renderGroups();
+                closeSidebarPanel();
+                showToast(`已创建分组「${name}」`);
+            }
+        } else {
+            showToast('分组已存在或名称无效', true);
+        }
+    });
+    newGroupInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') addGroupBtn.click();
+    });
+
+    // ---- 主题 ----
+    themeToggle.addEventListener('click', toggleTheme);
+    themeToggle2.addEventListener('click', toggleTheme);
+
+    // ---- FAB ----
+    fabBtn.addEventListener('click', function() {
+        openNewNote();
+    });
+
+    // ---- 编辑器：打开已有 ----
+    function openEditor(id) {
+        const note = appData.notes.find(n => n.id === id);
+        if (!note) { showToast('便签不存在', true); return; }
+        editingId = id;
+        isNewNote = false;
+        originalTitle = note.title || '';
+        originalContent = note.text || '';
+        originalTime = note.time || Date.now();
+        editorTitle.value = originalTitle;
+        editorContent.value = originalContent;
+        editorTimestamp.textContent = formatTime(originalTime);
+        editorNavTitle.textContent = '编辑便签';
+        editorOverlay.classList.add('open');
+        sepPicker.classList.remove('show');
+        setTimeout(() => editorTitle.focus(), 150);
+    }
+
+    // ---- 编辑器：新建 ----
+    function openNewNote() {
+        editingId = null;
+        isNewNote = true;
+        originalTitle = '';
+        originalContent = '';
+        originalTime = Date.now();
+        editorTitle.value = '';
+        editorContent.value = '';
+        editorTimestamp.textContent = formatTime(originalTime);
+        editorNavTitle.textContent = '新建便签';
+        editorOverlay.classList.add('open');
+        sepPicker.classList.remove('show');
+        setTimeout(() => editorTitle.focus(), 150);
+    }
+
+    // ---- 格式化时间 ----
+    function formatTime(ts) {
+        const d = new Date(ts);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    // ---- 编辑器：关闭 ----
+    function closeEditor(save = false) {
+        const currentTitle = editorTitle.value.trim();
+        const currentContent = editorContent.value;
+
+        if (save && editingId) {
+            updateNote(editingId, currentTitle, currentContent);
+            showToast('✅ 已保存');
+        } else if (save && isNewNote) {
+            if (currentTitle || currentContent) {
+                addNote(currentTitle, currentContent, appData.currentGroupId);
+                showToast('✅ 已新建');
+            } else {
+                showToast('内容为空，未保存', true);
+            }
+        }
+
+        editingId = null;
+        isNewNote = false;
+        editorOverlay.classList.remove('open');
+        sepPicker.classList.remove('show');
+        renderMain();
+        renderGroups();
+    }
+
+    // ---- 编辑器按钮 ----
+    editorClose.addEventListener('click', function() {
+        const currentTitle = editorTitle.value.trim();
+        const currentContent = editorContent.value;
+        if (currentTitle === originalTitle && currentContent === originalContent && !isNewNote) {
+            closeEditor(false);
+            return;
+        }
+        if (isNewNote && !currentTitle && !currentContent) {
+            closeEditor(false);
+            return;
+        }
+        if (confirm('有未保存的更改，确定要退出吗？')) {
+            closeEditor(false);
+        }
+    });
+
+    editorDiscard.addEventListener('click', function() {
+        if (confirm('确定放弃当前更改吗？')) {
+            closeEditor(false);
+        }
+    });
+
+    editorSave.addEventListener('click', function() {
+        closeEditor(true);
+    });
+
+    // ---- 快捷键 ----
+    editorContent.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            closeEditor(true);
+        }
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            editorClose.click();
+        }
+    });
+    editorTitle.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            editorContent.focus();
+        }
+    });
+
+    // ---- 自动保存（已有便签） ----
+    let autoSaveTimer = null;
+    function autoSave() {
+        if (editingId && !isNewNote) {
+            updateNote(editingId, editorTitle.value.trim(), editorContent.value);
+        }
+    }
+    editorTitle.addEventListener('input', function() {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(autoSave, 800);
+    });
+    editorContent.addEventListener('input', function() {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(autoSave, 800);
+    });
+
+    // ---- 快捷插入 ----
+    function insertAtCursor(textarea, insertText) {
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const val = textarea.value;
+        const newVal = val.substring(0, start) + insertText + val.substring(end);
+        textarea.value = newVal;
+        const newPos = start + insertText.length;
+        textarea.selectionStart = textarea.selectionEnd = newPos;
+        textarea.focus();
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    document.querySelector('[data-action="checkbox"]').addEventListener('click', function() {
+        if (!editorOverlay.classList.contains('open')) return;
+        insertAtCursor(editorContent, '[ ] ');
+    });
+
+    document.querySelector('[data-action="bullet"]').addEventListener('click', function() {
+        if (!editorOverlay.classList.contains('open')) return;
+        const textarea = editorContent;
+        const pos = textarea.selectionStart;
+        const val = textarea.value;
+        let lineStart = val.lastIndexOf('\n', pos - 1) + 1;
+        const lineText = val.substring(lineStart, pos);
+        if (lineText.trim().startsWith('·')) {
+            insertAtCursor(textarea, '\n· ');
+        } else {
+            insertAtCursor(textarea, '· ');
+        }
+    });
+
+    sepBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        if (!editorOverlay.classList.contains('open')) return;
+        sepPicker.classList.toggle('show');
+    });
+
+    sepPicker.querySelectorAll('[data-sep]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const char = this.dataset.sep;
+            const line = char.repeat(SEP_LENGTH);
+            insertAtCursor(editorContent, '\n' + line + '\n');
+            sepPicker.classList.remove('show');
+        });
+    });
+
+    closePicker.addEventListener('click', function() {
+        sepPicker.classList.remove('show');
+    });
+
+    document.addEventListener('click', function(e) {
+        if (sepPicker.classList.contains('show')) {
+            if (!e.target.closest('.editor-tools')) {
+                sepPicker.classList.remove('show');
+            }
+        }
+    });
+
+    // ---- 工具函数 ----
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // ---- 初始化 ----
+    if (appData.notes.length === 0) {
+        addNote('欢迎', '点击便签可编辑。\n侧边栏可切换分组、切换主题。', '全部');
+        addNote('待办', '[ ] 完成项目文档\n[ ] 代码审查', '全部');
+        addNote('想法', '做一个极简记事本，支持标题、分组、主题切换。', '全部');
+    }
+
+    setTheme(appData.theme || 'dark');
+    renderGroups();
+    renderMain();
+
+    sidebar.addEventListener('click', function(e) { e.stopPropagation(); });
+
+    // ---- 滑动控制 ----
+    let touchStartX = 0, touchStartY = 0;
+    document.addEventListener('touchstart', function(e) {
+        touchStartX = e.changedTouches[0].screenX;
+        touchStartY = e.changedTouches[0].screenY;
+    }, { passive: true });
+    document.addEventListener('touchend', function(e) {
+        const dx = e.changedTouches[0].screenX - touchStartX;
+        const dy = e.changedTouches[0].screenY - touchStartY;
+        if (Math.abs(dx) > Math.abs(dy) && dx > 60 && !sidebar.classList.contains('open')) {
+            openSidebarPanel();
+        }
+        if (Math.abs(dx) > Math.abs(dy) && dx < -60 && sidebar.classList.contains('open')) {
+            closeSidebarPanel();
+        }
+    }, { passive: true });
+
+    console.log('📝 极简记事本已启动！（带标题功能）');
+    console.log('📊 当前数据:', appData);
+</script>
+</body>
+</html>
